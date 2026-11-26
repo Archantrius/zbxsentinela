@@ -1,0 +1,100 @@
+# ZbxSentinela — configuração
+# Valores sensíveis podem vir de variáveis de ambiente (ver .env.example):
+# ZABBIX_URL, ZABBIX_API_TOKEN, ZABBIX_USER, ZABBIX_PASSWORD, ZBXSENTINELA_DB_URL ...
+
+zabbix:
+  url: http://localhost/zabbix/api_jsonrpc.php
+  api_token: ""            # Users → API tokens no frontend (recomendado)
+  username: ""             # alternativa ao token
+  password: ""
+  verify_tls: true
+  host_groups: [ZbxSentinela]   # hosts analisados
+  hosts: []                    # opcional: restringe a hosts específicos
+  sender:
+    enabled: true          # devolve scores e diagnósticos ao Zabbix (itens trapper)
+    server: localhost
+    port: 10051
+
+# Métricas lógicas → chaves de item do Zabbix. Redes heterogêneas usam chaves
+# diferentes por fabricante: acrescente padrões aqui (curinga '*').
+# Rode `zbxsentinela check` para ver o que foi encontrado em cada host.
+# A ordem dos padrões é a prioridade: em cada host vale o primeiro que achar itens.
+# 'exclude' descarta chaves que casam com o padrão mas medem outra coisa.
+metrics:
+  cpu:
+    keys: ["system.cpu.util", "system.cpu.util[*]"]
+    exclude: ["system.cpu.util[*,idle*", "system.cpu.util[*,guest*", "system.cpu.util[*,steal*",
+              "system.cpu.util[*,nice*", "system.cpu.util[*,user*", "system.cpu.util[*,system*",
+              "system.cpu.util[*,iowait*", "system.cpu.util[*,interrupt*", "system.cpu.util[*,softirq*"]
+    agg: max
+  memory:
+    keys: ["vm.memory.util", "vm.memory.util[*]", "vm.memory.utilization"]
+    agg: max
+  latency:
+    keys: ["icmppingsec", "icmppingsec[*]"]
+    agg: mean
+    scale: 1000          # segundos → ms
+  packet_loss:
+    keys: ["icmppingloss", "icmppingloss[*]"]
+    agg: max
+  traffic_in:
+    keys: ["net.if.in[*]"]
+    exclude: ["net.if.in[*,errors*", "net.if.in[*,dropped*", "net.if.in[*,packets*"]
+    agg: sum
+    scale: 0.000001      # bps → Mbps
+  traffic_out:
+    keys: ["net.if.out[*]"]
+    exclude: ["net.if.out[*,errors*", "net.if.out[*,dropped*", "net.if.out[*,packets*"]
+    agg: sum
+    scale: 0.000001
+  interface_errors:
+    keys: ["net.if.in.errors[*]", "net.if.out.errors[*]", "net.if.in[*,errors]", "net.if.out[*,errors]"]
+    agg: sum
+  ports_down:
+    keys: ["net.if.status[*]"]
+    agg: count_eq_2      # quantas interfaces em ifOperStatus = down(2)
+
+features:
+  resample: 2min         # use o maior intervalo de coleta entre os itens
+  seasonal: true
+  max_gap_fill: 3
+  timezone: America/Sao_Paulo
+
+detector:
+  contamination: 0.01    # ajuste experimental; não é a taxa real de falhas
+  n_estimators: 200
+  random_state: 42
+  min_train_samples: 200
+  min_consecutive: 2
+  zscore_threshold: 3.0
+  z_guard: 8.0
+  z_min_if: 2.5
+  models_dir: data/models
+
+correlation:
+  topology_file: config/topology.yaml
+  window_minutes: 10
+  min_children: 2
+  horizon_hours: 3
+
+diagnosis:
+  llm:
+    enabled: false       # true para usar um modelo local via Ollama
+    provider: ollama
+    url: http://localhost:11434
+    model: llama3.1:8b
+    timeout: 60
+
+storage:
+  url: sqlite:///data/zbxsentinela.db   # ou postgresql://usuario:senha@host:5432/zbxsentinela
+  retention_days: 30
+
+runtime:
+  interval_seconds: 120
+  lookback_minutes: 30
+  train_days: 14
+  retrain_hours: 24
+
+api:
+  host: 0.0.0.0
+  port: 8000

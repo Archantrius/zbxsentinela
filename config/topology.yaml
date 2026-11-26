@@ -1,0 +1,54 @@
+# Inventário de topologia usado na correlação de eventos.
+#
+# A descoberta de hosts do Zabbix não revela como os equipamentos estão
+# ligados; este arquivo descreve isso. Os nomes devem ser iguais ao campo
+# "Host name" (nome técnico) do Zabbix.
+#
+# Este exemplo é a rede usada pelo simulador: um campus com roteador de
+# borda, núcleo e quatro switches de distribuição formando um anel MSTP,
+# com fabricantes diferentes.
+
+roots: [RT-BORDA-01]          # pontos de onde a rede "começa" (saída/núcleo)
+
+devices:
+  RT-BORDA-01: {role: router, vendor: Cisco}
+  SW-CORE-01: {role: core, vendor: Huawei}
+  SW-DIST-01: {role: distribution, vendor: Datacom}
+  SW-DIST-02: {role: distribution, vendor: HPE Aruba}
+  SW-DIST-03: {role: distribution, vendor: Datacom}
+  SW-DIST-04: {role: distribution, vendor: Cisco}
+  SW-ACC-01: {role: access, vendor: HPE Aruba}
+  SW-ACC-02: {role: access, vendor: TP-Link}
+  SW-ACC-03: {role: access, vendor: Datacom}
+  SW-ACC-04: {role: access, vendor: Cisco}
+  AP-BLOCO-A: {role: ap, vendor: Ubiquiti}
+  SRV-DNS-01: {role: server, vendor: Linux}
+  SRV-WEB-01: {role: server, vendor: Linux}
+
+links:
+  - [RT-BORDA-01, SW-CORE-01]
+  # anel MSTP (portas são opcionais e aparecem no diagnóstico)
+  - {a: SW-CORE-01, b: SW-DIST-01, a_port: XGE0/0/1, b_port: ten-gig 1/1/1}
+  - {a: SW-DIST-01, b: SW-DIST-02, a_port: ten-gig 1/1/2, b_port: 1/A1}
+  - {a: SW-DIST-02, b: SW-DIST-03, a_port: 1/A2, b_port: ten-gig 1/1/1}
+  - {a: SW-DIST-03, b: SW-DIST-04, a_port: ten-gig 1/1/2, b_port: Te1/1/1}
+  - {a: SW-DIST-04, b: SW-CORE-01, a_port: Te1/1/2, b_port: XGE0/0/2}
+  # acesso
+  - [SW-DIST-01, SW-ACC-01]
+  - [SW-DIST-01, SW-ACC-02]
+  - [SW-DIST-02, SW-ACC-03]
+  - [SW-DIST-03, SW-ACC-04]
+  - [SW-ACC-01, AP-BLOCO-A]
+  # data center
+  - [SW-CORE-01, SRV-DNS-01]
+  - [SW-CORE-01, SRV-WEB-01]
+
+rings:
+  - name: anel-mstp-campus
+    devices: [SW-CORE-01, SW-DIST-01, SW-DIST-02, SW-DIST-03, SW-DIST-04]
+
+# Opcional: caminho lógico explícito. Por padrão o caminho até a raiz é o
+# mais curto (BFS). Num anel MSTP, uma porta fica bloqueada; informe aqui o
+# equipamento a montante real de cada switch, conforme a instância MSTP.
+upstream:
+  # SW-DIST-03: SW-DIST-02

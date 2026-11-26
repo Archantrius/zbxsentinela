@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZbxSentinela</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --bg: #f4f3f0;
+  --surface-1: #fcfcfb;
+  --border: #e3e2dd;
+  --grid: #ecebe7;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #7a7974;
+  --series-1: #2a78d6;
+  --band: rgba(208, 59, 59, .10);
+  --good: #0ca30c;
+  --warning: #fab219;
+  --serious: #ec835a;
+  --critical: #d03b3b;
+  --accent: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --bg: #121211; --surface-1: #1a1a19; --border: #2e2e2b; --grid: #262624;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+    --series-1: #3987e5; --band: rgba(208, 59, 59, .18); --accent: #3987e5;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --bg: #121211; --surface-1: #1a1a19; --border: #2e2e2b; --grid: #262624;
+  --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+  --series-1: #3987e5; --band: rgba(208, 59, 59, .18); --accent: #3987e5;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root { background: var(--bg); color: var(--text-primary); min-height: 100vh;
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+header { display: flex; align-items: center; gap: 16px; padding: 14px 24px; border-bottom: 1px solid var(--border);
+  background: var(--surface-1); position: sticky; top: 0; z-index: 5; }
+header h1 { font-size: 17px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+header h1 span { color: var(--text-muted); font-weight: 450; }
+header .spacer { flex: 1; }
+.muted { color: var(--text-muted); }
+.small { font-size: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; color: var(--text-secondary); padding: 6px 12px; cursor: pointer; font: inherit; }
+.seg button.on { background: var(--accent); color: #fff; }
+button.ghost { border: 1px solid var(--border); background: transparent; color: var(--text-secondary); border-radius: 8px;
+  padding: 6px 10px; cursor: pointer; font: inherit; }
+main { padding: 20px 24px 40px; display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); max-width: 1500px; margin: 0 auto; }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; min-width: 0; }
+.card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--text-secondary); margin: 0 0 12px; font-weight: 600; }
+.kpis { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.kpi .v { font-size: 30px; font-weight: 650; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--text-secondary); font-size: 13px; }
+.span-7 { grid-column: span 7; } .span-5 { grid-column: span 5; } .span-12 { grid-column: 1 / -1; }
+@media (max-width: 1100px) { .span-7, .span-5 { grid-column: 1 / -1; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+.status { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.status i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.st-ok i { background: var(--good); } .st-alert i { background: var(--critical); }
+.st-crit i { background: var(--critical); } .st-high i { background: var(--serious); } .st-med i { background: var(--warning); }
+.st-closed i { background: var(--text-muted); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 600; color: var(--text-secondary); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+td { padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+td:first-child { white-space: nowrap; }
+td.num, th.num { text-align: right; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--grid); } tr.sel td { background: var(--grid); }
+.inc { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+.inc:hover, .inc.sel { border-color: var(--accent); }
+.inc .t { font-weight: 600; margin: 3px 0; }
+.inc .m { color: var(--text-muted); font-size: 12px; }
+#incidents { max-height: 420px; overflow: auto; }
+pre.diag { white-space: pre-wrap; font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--bg);
+  border-radius: 8px; padding: 12px; margin: 0; color: var(--text-primary); }
+.charts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+@media (max-width: 900px) { .charts { grid-template-columns: 1fr; } }
+.chart h3 { margin: 0 0 2px; font-size: 13px; font-weight: 600; }
+.chart .sub { color: var(--text-muted); font-size: 12px; margin-bottom: 4px; }
+.chart svg { display: block; width: 100%; height: 150px; overflow: visible; }
+.axis text { fill: var(--text-muted); font-size: 11px; }
+.gridline { stroke: var(--grid); stroke-width: 1; }
+.tip { position: fixed; pointer-events: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); display: none; z-index: 20; min-width: 140px; }
+.tip b { font-variant-numeric: tabular-nums; }
+#topo svg { width: 100%; height: auto; display: block; }
+#topo .node text { font-size: 11px; fill: var(--text-primary); }
+#topo .node .role { fill: var(--text-muted); font-size: 10px; }
+#topo .node { cursor: pointer; }
+#topo .link { stroke: var(--border); stroke-width: 2; }
+#topo .link.ring { stroke: var(--text-muted); stroke-dasharray: 4 3; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.empty { color: var(--text-muted); padding: 24px; text-align: center; }
+.contrib { margin: 0; padding-left: 18px; color: var(--text-secondary); }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<header>
+  <h1>ZbxSentinela <span>· monitoramento inteligente sobre o Zabbix</span></h1>
+  <div class="spacer"></div>
+  <span class="muted small" id="updated"></span>
+  <div class="seg" id="range">
+    <button data-h="6">6 h</button><button data-h="24" class="on">24 h</button><button data-h="48">48 h</button><button data-h="168">7 d</button>
+  </div>
+  <button class="ghost" id="theme" title="Alternar tema">◐</button>
+</header>
+<main>
+  <section class="kpis">
+    <div class="card kpi"><div class="v" id="k-dev">–</div><div class="l">dispositivos analisados</div></div>
+    <div class="card kpi"><div class="v" id="k-alert">–</div><div class="l">em alerta agora</div></div>
+    <div class="card kpi"><div class="v" id="k-open">–</div><div class="l">incidentes abertos</div></div>
+    <div class="card kpi"><div class="v" id="k-inc">–</div><div class="l">incidentes no período</div></div>
+  </section>
+
+  <section class="card span-7" id="topo">
+    <h2>Topologia</h2>
+    <div id="topo-svg"></div>
+    <div class="legend small">
+      <span class="status st-ok"><i></i>normal</span>
+      <span class="status st-alert"><i></i>em alerta</span>
+      <span class="status st-closed"><i></i>sem dados/modelo</span>
+      <span class="muted">— — enlace do anel</span>
+    </div>
+  </section>
+
+  <section class="card span-5">
+    <h2>Incidentes</h2>
+    <div id="incidents"></div>
+  </section>
+
+  <section class="card span-12" id="inc-detail" style="display:none">
+    <h2 id="inc-title">Diagnóstico</h2>
+    <div class="small muted" id="inc-meta" style="margin-bottom:10px"></div>
+    <pre class="diag" id="inc-diag"></pre>
+  </section>
+
+  <section class="card span-12">
+    <h2>Dispositivos</h2>
+    <div style="overflow:auto">
+    <table id="devices"><thead><tr>
+      <th>Dispositivo</th><th>Estado</th><th class="num">Score</th><th class="num">CPU %</th><th class="num">Memória %</th>
+      <th class="num">Latência ms</th><th class="num">Perda %</th><th class="num">Entrada Mbps</th><th class="num">Erros/s</th>
+      <th class="num">Alertas 24 h</th><th>Métricas fora do habitual</th>
+    </tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <section class="card span-12" id="detail" style="display:none">
+    <h2 id="detail-title">Dispositivo</h2>
+    <div class="charts" id="charts"></div>
+    <details style="margin-top:12px"><summary class="small muted">Ver dados em tabela</summary>
+      <div style="max-height:260px;overflow:auto"><table id="series-table"></table></div></details>
+  </section>
+</main>
+<div class="tip" id="tip"></div>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+let hours = 24, selDevice = null, selIncident = null;
+
+const nf = (v, d = 1) => v == null || Number.isNaN(v) ? "—" : Number(v).toLocaleString("pt-BR", { maximumFractionDigits: d, minimumFractionDigits: 0 });
+const tfmt = (iso, withDate = true) => new Date(iso).toLocaleString("pt-BR", withDate
+  ? { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" } : { hour: "2-digit", minute: "2-digit" });
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(url + " " + r.status); return r.json(); }
+
+const SEV = { "crítica": "st-crit", "alta": "st-high", "média": "st-med" };
+const tip = $("#tip");
+function showTip(ev, html) { tip.innerHTML = html; tip.style.display = "block";
+  const x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+  const y = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip() { tip.style.display = "none"; }
+
+async function loadSummary() {
+  const s = await get("/api/summary");
+  const inc = await get(`/api/incidents?hours=${hours}`);
+  $("#k-dev").textContent = s.devices;
+  $("#k-alert").textContent = s.devices_alert;
+  $("#k-open").textContent = s.incidents_open;
+  $("#k-inc").textContent = inc.length;
+  $("#updated").textContent = s.last_update ? "última análise " + tfmt(s.last_update) : "sem dados";
+}
+
+async function loadTopology() {
+  const t = await get("/api/topology");
+  const el = $("#topo-svg");
+  if (!t.nodes.length) { el.innerHTML = '<div class="empty">Sem topologia configurada (config/topology.yaml)</div>'; return; }
+  const levels = {};
+  for (const n of t.nodes) { const d = n.depth ?? 0; (levels[d] ||= []).push(n); }
+  const pos = {}; const W = 960, H = 470, depths = Object.keys(levels).map(Number).sort((a, b) => a - b);
+  for (const d of depths) {
+    const row = levels[d].sort((a, b) => ((pos[a.parent]?.x ?? 0) - (pos[b.parent]?.x ?? 0)) || a.id.localeCompare(b.id));
+    row.forEach((n, i) => { pos[n.id] = { x: (W / (row.length + 1)) * (i + 1), y: 40 + d * ((H - 80) / Math.max(1, depths.length - 1)) }; });
+  }
+  const ringSet = new Set(Object.values(t.rings).flat());
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Topologia da rede com estado de cada dispositivo">`;
+  for (const l of t.links) {
+    const a = pos[l.a], b = pos[l.b]; if (!a || !b) continue;
+    const ring = ringSet.has(l.a) && ringSet.has(l.b);
+    svg += `<line class="link ${ring ? "ring" : ""}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`;
+  }
+  for (const n of t.nodes) {
+    const p = pos[n.id];
+    const fill = !n.monitored ? "var(--text-muted)" : n.alert ? "var(--critical)" : "var(--good)";
+    const sel = n.id === selDevice;
+    svg += `<g class="node" data-id="${esc(n.id)}" transform="translate(${p.x},${p.y})">
+      <circle r="18" fill="transparent"/>
+      <circle r="${n.alert ? 9 : 7}" fill="${fill}" stroke="var(--surface-1)" stroke-width="2"/>
+      ${n.alert ? `<circle r="13" fill="none" stroke="var(--critical)" stroke-width="1.5" opacity=".5"/>` : ""}
+      ${sel ? `<circle r="16" fill="none" stroke="var(--accent)" stroke-width="2"/>` : ""}
+      <text y="-15" text-anchor="middle" paint-order="stroke" stroke="var(--surface-1)" stroke-width="4" font-weight="${n.alert ? 650 : 450}">${esc(n.id)}</text>
+      <text class="role" y="25" text-anchor="middle" paint-order="stroke" stroke="var(--surface-1)" stroke-width="4">${esc([n.role, n.vendor].filter(Boolean).join(" · "))}</text>
+    </g>`;
+  }
+  el.innerHTML = svg + "</svg>";
+  el.querySelectorAll(".node").forEach((g) => {
+    const n = t.nodes.find((x) => x.id === g.dataset.id);
+    g.addEventListener("mousemove", (ev) => showTip(ev, `<b>${esc(n.id)}</b><br>${n.monitored ? (n.alert ? "⚠ em alerta" : "✓ normal") : "sem dados"}<br>score ${nf(n.score, 3)}${n.ring ? "<br>anel " + esc(n.ring) : ""}`));
+    g.addEventListener("mouseleave", hideTip);
+    g.addEventListener("click", () => selectDevice(n.id));
+  });
+}
+
+async function loadIncidents() {
+  const list = await get(`/api/incidents?hours=${hours}`);
+  const el = $("#incidents");
+  if (!list.length) { el.innerHTML = '<div class="empty">Nenhum incidente no período</div>'; return; }
+  el.innerHTML = list.map((i) => `
+    <div class="inc ${i.id === selIncident ? "sel" : ""}" data-id="${i.id}">
+      <span class="status ${i.status === "aberto" ? SEV[i.severity] : "st-closed"}"><i></i>${esc(i.severity)} · ${esc(i.status)}</span>
+      <div class="t">${esc(i.hypotheses[0]?.title ?? "Incidente")}</div>
+      <div class="m">${tfmt(i.start)} – ${tfmt(i.end, false)} · ${i.devices.length} dispositivo(s): ${esc(i.devices.join(", "))}</div>
+    </div>`).join("");
+  el.querySelectorAll(".inc").forEach((d) => d.addEventListener("click", () => selectIncident(d.dataset.id)));
+}
+
+async function selectIncident(id) {
+  selIncident = id;
+  const i = await get(`/api/incidents/${id}`);
+  $("#inc-detail").style.display = "";
+  $("#inc-title").textContent = "Diagnóstico — " + (i.hypotheses[0]?.title ?? id);
+  $("#inc-meta").innerHTML = `Incidente ${esc(i.id)} · severidade ${esc(i.severity)} · ${esc(i.status)} · candidato a origem: <b>${esc(i.root_candidate)}</b> · fonte do texto: ${esc(i.diagnosis_source)}`;
+  $("#inc-diag").textContent = i.diagnosis;
+  loadIncidents();
+  if (i.root_candidate) selectDevice(i.root_candidate, false);
+  $("#inc-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+async function loadDevices() {
+  const list = await get("/api/devices");
+  const tb = $("#devices tbody");
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="11" class="empty">Sem dados. Rode <code>zbxsentinela demo</code> ou <code>zbxsentinela run</code>.</td></tr>'; return; }
+  list.sort((a, b) => (b.alert - a.alert) || (b.score - a.score));
+  tb.innerHTML = list.map((d) => {
+    const v = d.values || {};
+    const c = (d.contributors || []).filter((x) => x.strong || x.missing).map((x) => x.missing ? `${x.label}: sem dados` : `${x.label} ${x.direction}`).join(", ");
+    return `<tr class="click ${d.device === selDevice ? "sel" : ""}" data-id="${esc(d.device)}">
+      <td><b>${esc(d.device)}</b></td>
+      <td><span class="status ${d.alert ? "st-alert" : "st-ok"}"><i></i>${d.alert ? "⚠ alerta" : "✓ normal"}</span></td>
+      <td class="num">${nf(d.score, 3)}</td><td class="num">${nf(v.cpu)}</td><td class="num">${nf(v.memory)}</td>
+      <td class="num">${nf(v.latency, 2)}</td><td class="num">${nf(v.packet_loss)}</td><td class="num">${nf(v.traffic_in)}</td>
+      <td class="num">${nf(v.interface_errors, 2)}</td><td class="num">${d.alerts_24h}</td>
+      <td class="small muted">${esc(c) || "—"}</td></tr>`;
+  }).join("");
+  tb.querySelectorAll("tr.click").forEach((tr) => tr.addEventListener("click", () => selectDevice(tr.dataset.id)));
+}
+
+const SERIES = [
+  { key: "score", title: "Score de anomalia", unit: "", d: 3, threshold: true },
+  { key: "cpu", title: "CPU", unit: "%", d: 1 },
+  { key: "latency", title: "Latência", unit: " ms", d: 2 },
+  { key: "packet_loss", title: "Perda de pacotes", unit: "%", d: 0 },
+  { key: "traffic_in", title: "Tráfego de entrada", unit: " Mbps", d: 1 },
+  { key: "traffic_out", title: "Tráfego de saída", unit: " Mbps", d: 1 },
+  { key: "memory", title: "Memória", unit: "%", d: 1 },
+  { key: "interface_errors", title: "Erros de interface", unit: " err/s", d: 2 },
+  { key: "ports_down", title: "Portas em down", unit: "", d: 0 },
+];
+
+async function selectDevice(id, scroll = true) {
+  selDevice = id;
+  const rows = await get(`/api/devices/${encodeURIComponent(id)}/series?hours=${hours}`);
+  $("#detail").style.display = "";
+  $("#detail-title").textContent = `${id} — últimas ${hours >= 48 ? hours / 24 + " dias" : hours + " h"}`;
+  const charts = $("#charts");
+  charts.innerHTML = "";
+  for (const s of SERIES) {
+    if (!rows.some((r) => r[s.key] != null)) continue;
+    const box = document.createElement("div");
+    box.className = "chart";
+    box.innerHTML = `<h3>${s.title}</h3><div class="sub">${s.threshold ? "linha tracejada = limiar do modelo · faixas = alertas" : "faixas = períodos em alerta"}</div>`;
+    charts.appendChild(box);
+    lineChart(box, rows, s);
+  }
+  if (!rows.length) charts.innerHTML = '<div class="empty">Sem pontos no período</div>';
+  const keys = SERIES.map((s) => s.key).filter((k) => rows.some((r) => r[k] != null));
+  $("#series-table").innerHTML = `<thead><tr><th>Horário</th><th>Alerta</th>${keys.map((k) => `<th class="num">${SERIES.find((s) => s.key === k).title}</th>`).join("")}</tr></thead>
+    <tbody>${rows.slice().reverse().map((r) => `<tr><td>${tfmt(r.ts)}</td><td>${r.alert ? "sim" : ""}</td>${keys.map((k) => `<td class="num">${nf(r[k], 3)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  loadDevices(); loadTopology();
+  if (scroll) $("#detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function lineChart(box, rows, s) {
+  const W = Math.max(320, Math.round(box.clientWidth) || 640), H = 150, m = { l: 44, r: 10, t: 8, b: 22 };
+  const pts = rows.map((r) => ({ t: new Date(r.ts).getTime(), v: r[s.key], a: r.alert, th: r.threshold }));
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1;
+  const vals = pts.map((p) => p.v).filter((v) => v != null);
+  let lo = Math.min(0, ...vals), hi = Math.max(...vals, s.threshold ? Math.max(...pts.map((p) => p.th || 0)) : 0);
+  if (hi === lo) hi = lo + 1;
+  hi = hi + (hi - lo) * 0.08;
+  const x = (t) => m.l + ((t - t0) / Math.max(1, t1 - t0)) * (W - m.l - m.r);
+  const y = (v) => H - m.b - ((v - lo) / (hi - lo)) * (H - m.t - m.b);
+  const step = pts.length > 1 ? (t1 - t0) / (pts.length - 1) : 60000;
+  let g = "";
+  for (let i = 0; i <= 3; i++) { const v = lo + (hi - lo) * i / 3; g += `<line class="gridline" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${nf(v, v < 10 ? 2 : 0)}</text>`; }
+  let bands = "", start = null;
+  pts.forEach((p, i) => { if (p.a && start === null) start = p.t; if ((!p.a || i === pts.length - 1) && start !== null) {
+    const end = p.a ? p.t : pts[i - 1].t; bands += `<rect x="${x(start - step / 2)}" y="${m.t}" width="${Math.max(3, x(end + step / 2) - x(start - step / 2))}" height="${H - m.t - m.b}" fill="var(--band)"/>`; start = null; } });
+  let path = "", pen = false;
+  for (const p of pts) { if (p.v == null) { pen = false; continue; } path += (pen ? "L" : "M") + x(p.t).toFixed(1) + "," + y(p.v).toFixed(1); pen = true; }
+  let th = "";
+  if (s.threshold) { let tp = ""; pts.forEach((p, i) => tp += (i ? "L" : "M") + x(p.t).toFixed(1) + "," + y(p.th).toFixed(1)); th = `<path d="${tp}" fill="none" stroke="var(--critical)" stroke-width="1.5" stroke-dasharray="5 4"/>`; }
+  let xt = ""; for (let i = 0; i <= 4; i++) { const t = t0 + (t1 - t0) * i / 4; xt += `<text x="${x(t)}" y="${H - 4}" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${tfmt(new Date(t).toISOString(), hours > 24)}</text>`; }
+  box.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${s.title}">
+    <g class="axis">${g}${xt}</g>${bands}${th}
+    <path d="${path}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    <line class="xh" y1="${m.t}" y2="${H - m.b}" stroke="var(--text-muted)" stroke-width="1" style="display:none" vector-effect="non-scaling-stroke"/>
+    <circle class="dot" r="4" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" style="display:none"/>
+    <rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent" class="hit"/></svg>`);
+  const svg = box.querySelector("svg"), xh = svg.querySelector(".xh"), dot = svg.querySelector(".dot");
+  svg.querySelector(".hit").addEventListener("mousemove", (ev) => {
+    const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) / r.width * W;
+    const t = t0 + (px - m.l) / (W - m.l - m.r) * (t1 - t0);
+    let best = pts[0]; for (const p of pts) if (Math.abs(p.t - t) < Math.abs(best.t - t)) best = p;
+    xh.setAttribute("x1", x(best.t)); xh.setAttribute("x2", x(best.t)); xh.style.display = "";
+    if (best.v != null) { dot.setAttribute("cx", x(best.t)); dot.setAttribute("cy", y(best.v)); dot.style.display = ""; } else dot.style.display = "none";
+    showTip(ev, `${tfmt(new Date(best.t).toISOString())}<br>${s.title}: <b>${best.v == null ? "sem dados" : nf(best.v, s.d) + s.unit}</b>${s.threshold ? `<br>limiar: ${nf(best.th, 3)}` : ""}${best.a ? "<br>⚠ em alerta" : ""}`);
+  });
+  svg.querySelector(".hit").addEventListener("mouseleave", () => { xh.style.display = "none"; dot.style.display = "none"; hideTip(); });
+}
+
+document.querySelectorAll("#range button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll("#range button").forEach((x) => x.classList.toggle("on", x === b));
+  hours = Number(b.dataset.h); refresh(); if (selDevice) selectDevice(selDevice, false);
+}));
+$("#theme").addEventListener("click", () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  document.documentElement.dataset.theme = cur === "dark" ? "light" : "dark";
+});
+
+async function refresh() {
+  try { await Promise.all([loadSummary(), loadTopology(), loadIncidents(), loadDevices()]); }
+  catch (e) { $("#updated").textContent = "erro ao carregar: " + e.message; }
+}
+refresh().then(async () => {
+  const open = await get(`/api/incidents?hours=${hours}&status=aberto`);
+  if (open.length) selectIncident(open[0].id);
+});
+setInterval(refresh, 60000);
+</script>
+</body>
+</html>

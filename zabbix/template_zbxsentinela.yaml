@@ -1,0 +1,132 @@
+zabbix_export:
+  version: '7.0'
+  template_groups:
+    - uuid: c62e1bcf101c48ea854fe9828e866456
+      name: Templates/ZbxSentinela
+  templates:
+    - uuid: c199130f08e94715aa5e6d645cdeb747
+      template: 'ZbxSentinela'
+      name: 'ZbxSentinela'
+      description: |
+        Recebe os resultados do ZbxSentinela (detecção de anomalias com aprendizado de máquina
+        e correlação de incidentes por topologia) por meio de itens trapper.
+        Vincule a todos os hosts analisados. Os valores são enviados pelo processo do ZbxSentinela
+        com o protocolo Zabbix sender (porta 10051).
+      groups:
+        - name: Templates/ZbxSentinela
+      items:
+        - uuid: 6cfe7e8f35044f07ba152ece1acbe97f
+          name: 'ZbxSentinela: score de anomalia'
+          type: TRAP
+          key: zbxsentinela.anomaly.score
+          value_type: FLOAT
+          history: 30d
+          description: 'Score do Isolation Forest no intervalo (0, 1]. Cerca de 0,5 é normal; acima do limiar do modelo, anômalo.'
+          tags:
+            - tag: component
+              value: zbxsentinela
+          triggers:
+            - uuid: bbf60d18b17944daa7bba3a75b57085d
+              expression: 'nodata(/ZbxSentinela/zbxsentinela.anomaly.score,30m)=1'
+              name: 'ZbxSentinela: sem análise de {HOST.NAME} há 30 min'
+              priority: INFO
+              description: 'O ZbxSentinela não enviou scores para este host. Verifique o serviço, o modelo do host e a coleta das métricas.'
+              tags:
+                - tag: scope
+                  value: notice
+        - uuid: 01f17ab8b4b949d1bfa7a5702d16b232
+          name: 'ZbxSentinela: alerta de anomalia'
+          type: TRAP
+          key: zbxsentinela.anomaly.flag
+          history: 30d
+          valuemap:
+            name: 'ZbxSentinela estado'
+          description: '1 quando o comportamento ficou anômalo por pontos consecutivos (Isolation Forest + z-score robusto).'
+          tags:
+            - tag: component
+              value: zbxsentinela
+          triggers:
+            - uuid: 700e3115bd174f3d814885dcd59a7c3e
+              expression: 'last(/ZbxSentinela/zbxsentinela.anomaly.flag)=1'
+              name: 'ZbxSentinela: comportamento anômalo em {HOST.NAME}'
+              priority: WARNING
+              manual_close: 'YES'
+              description: 'O modelo do ZbxSentinela identificou métricas fora do comportamento habitual deste equipamento. Veja o item "ZbxSentinela: métricas fora do habitual".'
+              dependencies:
+                - name: 'ZbxSentinela: anomalia persistente em {HOST.NAME} há 15 min'
+                  expression: 'min(/ZbxSentinela/zbxsentinela.anomaly.flag,15m)=1'
+              tags:
+                - tag: scope
+                  value: performance
+            - uuid: 26e8cc3ee6df4c0e8500d264621cb1e8
+              expression: 'min(/ZbxSentinela/zbxsentinela.anomaly.flag,15m)=1'
+              name: 'ZbxSentinela: anomalia persistente em {HOST.NAME} há 15 min'
+              priority: AVERAGE
+              manual_close: 'YES'
+              tags:
+                - tag: scope
+                  value: performance
+        - uuid: 44dc7ac7442f4d2eaf363dee23f24b21
+          name: 'ZbxSentinela: métricas fora do habitual'
+          type: TRAP
+          key: zbxsentinela.anomaly.details
+          value_type: TEXT
+          history: 30d
+          trends: '0'
+          description: 'Métricas que mais se afastaram do comportamento habitual no momento do alerta.'
+          tags:
+            - tag: component
+              value: zbxsentinela
+        - uuid: fd3131a0fd6143e789dee273639bf055
+          name: 'ZbxSentinela: candidato a origem de incidente'
+          type: TRAP
+          key: zbxsentinela.incident.root
+          history: 30d
+          valuemap:
+            name: 'ZbxSentinela origem'
+          description: '1 quando a correlação aponta este host como provável ponto de origem de um incidente aberto.'
+          tags:
+            - tag: component
+              value: zbxsentinela
+        - uuid: 8a5b8201c7f24de8af7c3831a6a35815
+          name: 'ZbxSentinela: diagnóstico do incidente'
+          type: TRAP
+          key: zbxsentinela.incident.text
+          value_type: TEXT
+          history: 30d
+          trends: '0'
+          description: 'Diagnóstico gerado pelo ZbxSentinela (regras ou modelo de linguagem local).'
+          tags:
+            - tag: component
+              value: zbxsentinela
+      tags:
+        - tag: class
+          value: network
+        - tag: target
+          value: zbxsentinela
+      valuemaps:
+        - uuid: afdf019b0f8340dcbc580305c549872f
+          name: 'ZbxSentinela estado'
+          mappings:
+            - value: '0'
+              newvalue: Normal
+            - value: '1'
+              newvalue: Anomalia
+        - uuid: 000577f40b2245cb99bd83b6f32a5730
+          name: 'ZbxSentinela origem'
+          mappings:
+            - value: '0'
+              newvalue: Não
+            - value: '1'
+              newvalue: 'Possível origem'
+  triggers:
+    - uuid: 3dad3ce0486240b19081da884f82ca32
+      expression: 'last(/ZbxSentinela/zbxsentinela.incident.root)=1 and length(last(/ZbxSentinela/zbxsentinela.incident.text))>0'
+      name: 'ZbxSentinela: {HOST.NAME} é possível origem de incidente correlacionado'
+      opdata: '{ITEM.LASTVALUE2}'
+      priority: HIGH
+      manual_close: 'YES'
+      description: 'Vários sintomas foram correlacionados pela topologia e este host é o candidato mais provável. É uma hipótese: valide antes de agir.'
+      tags:
+        - tag: scope
+          value: availability
