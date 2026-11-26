@@ -26,10 +26,10 @@ O ZbxSentinela lê pela API as métricas que o Zabbix já coleta (SNMP, ICMP, ag
 ## Instalação
 
 ```bash
-git clone https://github.com/<usuario>/zbxsentinela.git
+git clone https://github.com/Archantrius/zbxsentinela.git
 cd zbxsentinela
 python3 -m venv .venv
-source .venv/bin/activate        # fish: source .venv/bin/activate.fish
+source .venv/bin/activate        # fish shell: source .venv/bin/activate.fish
 pip install -e ".[dev,postgres]"
 python -m pytest -q
 ```
