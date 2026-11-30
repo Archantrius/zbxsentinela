@@ -12,7 +12,7 @@ O ZbxSentinela lê pela API as métricas que o Zabbix já coleta (SNMP, ICMP, ag
 - Explicação de cada alerta: quais métricas fugiram do habitual e quanto
 - Correlação por topologia: queda em cascata, problema a montante, enlace com erros físicos, reconvergência de anel MSTP
 - Diagnóstico em texto por regras, ou por um modelo de linguagem local via [Ollama](https://ollama.com/) (opcional)
-- Template Zabbix com itens trapper e triggers para os resultados
+- Template Zabbix com itens trapper e triggers para coleta dos dados dos equipamentos
 - API REST e dashboard web
 - Simulador de rede de campus, inclusive com hosts simulados dentro do próprio Zabbix
 - Avaliação contra limites fixos (precisão, recall, falsos positivos, tempo de detecção)
