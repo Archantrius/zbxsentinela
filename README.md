@@ -71,16 +71,6 @@ zbxsentinela -g "ZbxSentinela Lab" serve --worker    # em outro terminal
 
 Falhas disponíveis: F1 CPU elevada, F2 tráfego noturno, F3 vazamento de memória, F4 latência e perda, F5 loop de camada 2, F6 reconvergência MSTP, F7 erros de CRC, F8 queda de switch de distribuição. `sim-zabbix --remove` apaga os hosts simulados.
 
-### Docker
-
-```bash
-cp .env.example .env
-docker compose up -d                  # PostgreSQL + Zabbix 7.0 + ZbxSentinela
-docker compose --profile llm up -d    # inclui o Ollama
-```
-
-Zabbix em http://localhost:8080 (Admin / zabbix), dashboard em http://localhost:8000.
-
 ## Comandos
 
 | Comando | Descrição |
@@ -121,31 +111,6 @@ Variáveis de ambiente: `ZABBIX_URL`, `ZABBIX_API_TOKEN`, `ZABBIX_USER`, `ZABBIX
 | `zbxsentinela.incident.root`, `zbxsentinela.incident.text` | possível origem de incidente correlacionado |
 
 As hipóteses são possibilidades a investigar, não causa raiz confirmada.
-
-## Avaliação
-
-`zbxsentinela evaluate --runs 3` no simulador (8 falhas, 13 equipamentos, 2 dias de teste por execução):
-
-| Detector | Precisão | Recall | FP/dia | Tempo médio de detecção |
-|---|---|---|---|---|
-| ZbxSentinela | 96,3% | 100% | 0,3 | 10,4 min |
-| Só Isolation Forest | 97,8% | 70,8% | 0,2 | 8,9 min |
-| Limites fixos (macros padrão do Zabbix) | 93,3% | 50,0% | 0,3 | 4,8 min |
-
-O tempo médio inclui um vazamento de memória lento, detectado em cerca de 40 min; as outras falhas são detectadas em 2 min. Os limites fixos não pegam as falhas que ficam abaixo deles (CPU em 65%, +25 ms de latência, tráfego noturno, erros de CRC baixos). Dados sintéticos são mais comportados que uma rede real, então esses números servem para comparar abordagens, não como expectativa de produção.
-
-Em laboratório (GNS3, EVE-NG ou VMs), `lab/inject_faults.sh` provoca falhas com `tc netem`, `iperf3`, `stress-ng` e queda de interfaces, registrando um gabarito em `lab/ground_truth.csv` para o `evaluate-lab`.
-
-## Estrutura
-
-```
-zbxsentinela/     código (coletor, modelos, correlação, diagnóstico, API, dashboard)
-config/           config.yaml e topology.yaml
-zabbix/           template ZbxSentinela
-lab/              injeção de falhas
-tests/            testes com Zabbix e trapper falsos
-docker/           inicialização do PostgreSQL
-```
 
 ## Licença
 
